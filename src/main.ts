@@ -7,6 +7,7 @@ import { setNotesDir } from "./editor/widgets";
 import { createSidebar } from "./ui/sidebar";
 import { createQuickOpen } from "./ui/quickOpen";
 import { toast } from "./ui/toast";
+import { installIfReady, startUpdateCheck } from "./updater";
 
 const SAVE_DELAY = 500;
 const appWindow = getCurrentWindow();
@@ -248,8 +249,12 @@ appWindow.onCloseRequested(async (e) => {
   if (!(await flushSave())) {
     e.preventDefault();
     toast("저장하지 못해서 창을 닫지 않았습니다. 다시 시도하세요.");
+    return;
   }
+  await installIfReady();
 });
+
+startUpdateCheck();
 
 // ---------- 시작 ----------
 
