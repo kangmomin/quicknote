@@ -150,7 +150,8 @@ const renameNote = exclusive(async (name: string, newBase: string) => {
   }
 });
 
-const removeNote = exclusive(async (name: string) => {
+/** 노트를 휴지통으로 보냄. 현재 노트면 가장 최근에 수정한 다른 노트를 엶 */
+async function trashNote(name: string) {
   if (name === current) {
     // 지울 노트이므로 저장하지 않음. 진행 중인 저장은 끝까지 기다려야 파일이 다시 생기지 않음
     setLocked(true);
@@ -170,7 +171,40 @@ const removeNote = exclusive(async (name: string) => {
     await openNewestOrNew();
   }
   sidebar.refresh();
+}
+
+const removeNote = exclusive(trashNote);
+
+const trashCurrent = exclusive(async (name: string, dir: string, confirmed: boolean) => {
+  // 키를 누른 뒤 노트나 폴더가 바뀌었으면 엉뚱한 파일을 지우지 않게 중단
+  if (current !== name || notesDir !== dir) return;
+  // 휴지통에서 복구했을 때 마지막 입력까지 들어 있도록 먼저 저장. 저장 실패면 지우지 않음
+  if (!(await leaveCurrent())) return;
+  // 확인을 건너뛴 경우, 큐에서 기다리는 동안 글이 생겼으면 지우지 않음 (저장된 파일 기준)
+  if (!confirmed && (await api.readNote(name).catch(() => "?")).trim()) {
+    setLocked(false);
+    toast("노트에 내용이 있어서 닫지 않았습니다. 다시 시도하세요.");
+    return;
+  }
+  await trashNote(name);
 });
+
+/** Ctrl+W: 현재 노트를 휴지통으로 보냄. 빈 노트는 바로, 내용이 있으면 확인 후 */
+let closeAsking = false;
+async function closeNote() {
+  if (closeAsking || !current) return;
+  const name = current;
+  const dir = notesDir;
+  const hasText = !!view.state.doc.toString().trim();
+  if (hasText) {
+    closeAsking = true;
+    const ok = await ask("이 노트를 휴지통으로 보낼까요?", { title: "QuickNote", kind: "warning" }).finally(
+      () => (closeAsking = false),
+    );
+    if (!ok) return;
+  }
+  await trashCurrent(name, dir, hasText);
+}
 
 async function deleteNote(name: string) {
   const ok = await ask("이 노트를 휴지통으로 보낼까요?", { title: "QuickNote", kind: "warning" });
@@ -240,8 +274,8 @@ window.addEventListener(
       : {
           n: () => newNote(),
           t: () => newNote(), // 탭 기능은 없음. Ctrl+N 과 같음
-          // 탭이 없으므로 창을 닫음. onCloseRequested 가 저장을 먼저 실행함
-          w: () => void appWindow.close().catch((err) => toast(`창을 닫을 수 없음: ${err}`)),
+          // 노트를 지우는 키이므로 누르고 있을 때의 반복 입력과 검색 창이 열린 상태는 무시
+          w: () => void (!e.repeat && !quickOpen.isOpen() && closeNote()),
           p: () => quickOpen.show(),
           b: toggleSidebar,
         };
