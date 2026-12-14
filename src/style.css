@@ -149,6 +149,30 @@ body { display: flex; }
 }
 #toggle-sidebar:hover { opacity: 1; background: var(--bg-soft); }
 
+/* 받아둔 업데이트가 있을 때만 보임 */
+#update-btn {
+  position: fixed;
+  top: 10px;
+  right: 16px;
+  z-index: 10;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  cursor: pointer;
+  opacity: 0.85;
+}
+#update-btn:hover { opacity: 1; }
+#update-btn:disabled { opacity: 0.5; cursor: default; }
+/* display 를 지정하면 hidden 속성이 무시되므로 따로 숨김 */
+#update-btn[hidden] { display: none; }
+/* 버튼이 글을 가리거나 글 클릭을 가로채지 않게, 보이는 동안은 위쪽 여백을 스크롤 영역 밖에 둠 */
+#main:has(#update-btn:not([hidden])) #editor { height: calc(100% - 44px); margin-top: 44px; }
+#main:has(#update-btn:not([hidden])) #editor .cm-scroller { padding-top: 0; }
+
 #editor { height: 100%; }
 #editor .cm-editor { height: 100%; outline: none; }
 #editor .cm-scroller {
