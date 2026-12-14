@@ -8,6 +8,8 @@ pub struct Config {
     pub notes_dir: String,
     pub last_note: Option<String>,
     pub sidebar_open: bool,
+    // "끔" 을 true 로 저장. 이 값이 없는 기존 설정 파일도 기본값(false)으로 markdown 이 켜짐
+    pub raw_mode: bool,
 }
 
 pub fn load(file: &Path, default_notes_dir: PathBuf) -> Config {

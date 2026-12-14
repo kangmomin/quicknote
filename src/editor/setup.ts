@@ -48,7 +48,10 @@ const koPhrases = EditorState.phrases.of({
   "on line": "줄",
 });
 
-function extensions(onChange: () => void) {
+const preview = new Compartment();
+const previewExt = (on: boolean) => (on ? livePreview : []);
+
+function extensions(onChange: () => void, previewOn: boolean) {
   return [
     koPhrases,
     history(),
@@ -59,7 +62,7 @@ function extensions(onChange: () => void) {
     syntaxHighlighting(highlight),
     EditorView.lineWrapping,
     placeholder("그냥 적으세요…"),
-    livePreview,
+    preview.of(previewExt(previewOn)),
     imagePaste,
     EditorView.updateListener.of((u) => {
       if (u.docChanged) onChange();
@@ -71,8 +74,16 @@ const lock = new Compartment();
 const lockExt = (locked: boolean) => [EditorView.editable.of(!locked), EditorState.readOnly.of(locked)];
 
 export function createEditor(parent: HTMLElement, onChange: () => void) {
-  const exts = [lock.of(lockExt(false)), extensions(onChange)];
-  const view = new EditorView({ parent, state: EditorState.create({ extensions: exts }) });
+  let previewOn = true;
+  // setDoc 이 새 상태를 만들면 Compartment 가 처음 값으로 돌아감. 그래서 매번 현재 값으로 다시 만듦
+  const exts = () => [lock.of(lockExt(false)), extensions(onChange, previewOn)];
+  const view = new EditorView({ parent, state: EditorState.create({ extensions: exts() }) });
+
+  /** 라이브 프리뷰 켜기/끄기. 끄면 markdown 기호가 그대로 보임 (문법 색상은 유지) */
+  const setPreview = (on: boolean) => {
+    previewOn = on;
+    view.dispatch({ effects: preview.reconfigure(previewExt(on)) });
+  };
 
   /** 노트를 바꾸는 동안 입력을 막음 (그 사이 입력이 사라지는 것 방지) */
   const setLocked = (locked: boolean) => view.dispatch({ effects: lock.reconfigure(lockExt(locked)) });
@@ -81,9 +92,9 @@ export function createEditor(parent: HTMLElement, onChange: () => void) {
   const setDoc = (text: string) => {
     bumpGeneration();
     view.setState(
-      EditorState.create({ doc: text, extensions: exts, selection: EditorSelection.cursor(text.length) }),
+      EditorState.create({ doc: text, extensions: exts(), selection: EditorSelection.cursor(text.length) }),
     );
     view.dispatch({ effects: EditorView.scrollIntoView(text.length, { y: "center" }) });
   };
-  return { view, setDoc, setLocked };
+  return { view, setDoc, setLocked, setPreview };
 }
