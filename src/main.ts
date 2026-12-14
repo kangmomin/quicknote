@@ -18,7 +18,9 @@ let dirty = false;
 let saveTimer: number | undefined;
 let saving: Promise<unknown> = Promise.resolve();
 
-const { view, setDoc, setLocked } = createEditor(document.getElementById("editor")!, scheduleSave);
+let rawMode = false;
+
+const { view, setDoc, setLocked, setPreview } = createEditor(document.getElementById("editor")!, scheduleSave);
 
 // ---------- 작업 순서 보장 ----------
 
@@ -205,6 +207,13 @@ function toggleSidebar() {
   if (!open) view.focus();
 }
 
+function toggleMarkdown() {
+  rawMode = !rawMode;
+  setPreview(!rawMode);
+  api.setRawMode(rawMode).catch(console.error);
+  toast(rawMode ? "Markdown 끔" : "Markdown 켬");
+}
+
 const sidebar = createSidebar(document.getElementById("sidebar")!, {
   open: (name) => openNote(name),
   newNote: () => newNote(),
@@ -225,13 +234,17 @@ const quickOpen = createQuickOpen({
 window.addEventListener(
   "keydown",
   (e) => {
-    if (!e.ctrlKey || e.altKey || e.shiftKey) return;
-    const handlers: Record<string, () => void> = {
-      n: () => newNote(),
-      t: () => newNote(), // 탭 기능은 없음. Ctrl+N 과 같음
-      p: () => quickOpen.show(),
-      b: toggleSidebar,
-    };
+    if (!e.ctrlKey || e.altKey) return;
+    const handlers: Record<string, () => void> = e.shiftKey
+      ? { m: toggleMarkdown }
+      : {
+          n: () => newNote(),
+          t: () => newNote(), // 탭 기능은 없음. Ctrl+N 과 같음
+          // 탭이 없으므로 창을 닫음. onCloseRequested 가 저장을 먼저 실행함
+          w: () => void appWindow.close().catch((err) => toast(`창을 닫을 수 없음: ${err}`)),
+          p: () => quickOpen.show(),
+          b: toggleSidebar,
+        };
     const handler = handlers[e.key.toLowerCase()];
     if (handler) {
       e.preventDefault();
@@ -264,6 +277,8 @@ const start = exclusive(async () => {
   notesDir = cfg.notesDir;
   setNotesDir(notesDir);
   sidebar.setOpen(cfg.sidebarOpen);
+  rawMode = cfg.rawMode;
+  setPreview(!rawMode);
   if (cfg.lastNote && (await switchTo(cfg.lastNote))) return;
   setLocked(true);
   await createAndSwitch();

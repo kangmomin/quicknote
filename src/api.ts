@@ -4,6 +4,8 @@ export interface Config {
   notesDir: string;
   lastNote: string | null;
   sidebarOpen: boolean;
+  /** true 면 라이브 프리뷰 끔 (markdown 기호 그대로 표시) */
+  rawMode: boolean;
 }
 
 export interface NoteMeta {
@@ -16,6 +18,7 @@ export const api = {
   getConfig: () => invoke<Config>("get_config"),
   setLastNote: (name: string | null) => invoke<void>("set_last_note", { name }),
   setSidebarOpen: (open: boolean) => invoke<void>("set_sidebar_open", { open }),
+  setRawMode: (raw: boolean) => invoke<void>("set_raw_mode", { raw }),
   setNotesDir: (dir: string) => invoke<Config>("set_notes_dir", { dir }),
   listNotes: () => invoke<NoteMeta[]>("list_notes"),
   searchNotes: (query: string) => invoke<NoteMeta[]>("search_notes", { query }),

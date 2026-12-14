@@ -48,6 +48,11 @@ fn set_sidebar_open(state: State<AppState>, open: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn set_raw_mode(state: State<AppState>, raw: bool) -> Result<(), String> {
+    state.update(|c| c.raw_mode = raw).map(|_| ())
+}
+
+#[tauri::command]
 fn set_notes_dir(app: AppHandle, state: State<AppState>, dir: String) -> Result<Config, String> {
     prepare_dir(&app, &dir)?;
     state.update(|c| {
@@ -136,6 +141,7 @@ pub fn run() {
             get_config,
             set_last_note,
             set_sidebar_open,
+            set_raw_mode,
             set_notes_dir,
             list_notes,
             search_notes,
