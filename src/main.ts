@@ -7,7 +7,7 @@ import { setNotesDir } from "./editor/widgets";
 import { createSidebar } from "./ui/sidebar";
 import { createQuickOpen } from "./ui/quickOpen";
 import { toast } from "./ui/toast";
-import { installIfReady, startUpdateCheck } from "./updater";
+import { installIfReady, installNow, startUpdateCheck } from "./updater";
 
 const SAVE_DELAY = 500;
 const appWindow = getCurrentWindow();
@@ -301,7 +301,38 @@ appWindow.onCloseRequested(async (e) => {
   await installIfReady();
 });
 
-startUpdateCheck();
+const updateBtn = document.getElementById("update-btn") as HTMLButtonElement;
+
+startUpdateCheck((version) => {
+  // null = 받아둔 업데이트가 취소됨
+  if (!version) return void (updateBtn.hidden = true);
+  updateBtn.textContent = `↻ v${version} 업데이트`;
+  updateBtn.hidden = false;
+  toast(`새 버전 v${version} 준비됨. 버튼을 누르거나 앱을 닫으면 설치됩니다.`);
+});
+
+/*
+ * 설치가 시작되면 앱이 바로 끝남. 그래서 입력을 막고 저장한 뒤에 설치.
+ * 저장 실패면 설치하지 않음 (글이 사라지는 것 방지).
+ */
+const updateNow = exclusive(async () => {
+  if (!(await leaveCurrent())) {
+    toast("저장하지 못해서 업데이트를 설치하지 않았습니다. 다시 시도하세요.");
+    return;
+  }
+  try {
+    await installNow();
+  } catch (err) {
+    toast(`업데이트 설치 실패: ${err}`);
+  }
+  setLocked(false); // 여기까지 왔으면 앱이 끝나지 않은 것
+});
+
+updateBtn.addEventListener("click", async () => {
+  updateBtn.disabled = true;
+  await updateNow();
+  updateBtn.disabled = false;
+});
 
 // ---------- 시작 ----------
 
