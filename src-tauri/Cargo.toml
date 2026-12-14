@@ -1,6 +1,6 @@
 [package]
 name = "quicknote"
-version = "0.2.0"
+version = "0.2.1"
 description = "QuickNote markdown note app"
 authors = ["kangmomin"]
 edition = "2024"
